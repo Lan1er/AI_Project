@@ -14,7 +14,7 @@ class Settings:
     dark: bool = False
     auto_index: bool = False
     endpoint: str = "https://api.deepseek.com"
-    model: str = "deepseek-chat"
+    model: str = "deepseek-flash"
     key_name: str = "DEEPSEEK_API_KEY"
     geometry: str = ""
 
@@ -44,7 +44,14 @@ class Settings:
 def load(path):
     if not path.exists():
         return Settings()
-    cfg = Settings(**json.loads(path.read_text(encoding="utf8")))
+    options = json.loads(path.read_text(encoding="utf8"))
+    if (
+        options.get("endpoint", "").rstrip("/")
+        in ("https://api.deepseek.com", "https://api.deepseek.com/v1")
+        and options.get("model") == "deepseek-chat"
+    ):
+        options["model"] = "deepseek-flash"
+    cfg = Settings(**options)
     cfg.validate()
     return cfg
 

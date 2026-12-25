@@ -111,7 +111,10 @@ def settings(window, v):
     card, layout = box("card", pad=23, gap=13)
     layout.addWidget(label("云端模型", "head"))
     layout.addWidget(
-        label("仅保存配置，密钥从系统环境变量读取。当前版本不会发起云端请求。", "muted")
+        label(
+            "密钥从环境变量读取。使用 AI 问答时会发送问题、近期对话及匹配的资料片段。",
+            "muted",
+        )
     )
     fields = {}
     for key, title in [

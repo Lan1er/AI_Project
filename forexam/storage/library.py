@@ -2,6 +2,7 @@ import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
 
+from .chats import CHAT_SCHEMA, Chats
 from .documents import UPGRADE, Documents
 
 DDL = """
@@ -25,7 +26,7 @@ PRAGMA user_version=1;
 """
 
 
-class Library(Documents):
+class Library(Documents, Chats):
     def __init__(self, directory):
         root = Path(directory)
         root.mkdir(exist_ok=True, parents=True)
@@ -38,7 +39,7 @@ class Library(Documents):
                 ).fetchone():
                     raise ValueError("目录中存在其他数据库，请选择空目录")
                 db.executescript("BEGIN;" + DDL + "COMMIT;")
-            elif version not in (1, 2):
+            elif version not in (1, 2, 3):
                 raise ValueError("数据库版本不兼容")
             db.execute("SELECT id,name,created_at FROM courses LIMIT 0")
             for table in ("documents", "topics", "conversations", "questions"):
@@ -47,6 +48,8 @@ class Library(Documents):
                 db.executescript("BEGIN IMMEDIATE;" + UPGRADE + "COMMIT;")
             db.execute("SELECT semester FROM courses LIMIT 0")
             db.execute("SELECT digest FROM documents LIMIT 0")
+            if version < 3:
+                db.executescript("BEGIN IMMEDIATE;" + CHAT_SCHEMA + "COMMIT;")
 
     @contextmanager
     def connect(self):

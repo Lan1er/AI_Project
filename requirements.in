@@ -22,6 +22,7 @@ onnxruntime
 rank-bm25
 jieba
 markdown-it-py
+matplotlib>=3.9,<4
 PyInstaller
 pytest
 ruff

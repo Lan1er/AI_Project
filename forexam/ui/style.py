@@ -46,6 +46,9 @@ def style(dark):
     QFrame#drop {{background:{soft};border:1px dashed {accent};border-radius:15px}}
     QFrame#drop[active="true"] {{border:3px solid {accent}}}
     QComboBox,QPlainTextEdit,QTextBrowser {{border:1px solid {line};background:{card};border-radius:9px;padding:9px 12px;selection-background-color:#6755df;selection-color:white}}
+    QTextBrowser#messages {{border:0;padding:4px 9px;font-size:15px}}
+    QPlainTextEdit#composer {{background:{bg};border:1px solid {line};padding:8px 12px}}
+    QPlainTextEdit#composer:focus {{border-color:{accent}}}
     QComboBox::drop-down {{border:none;width:27px}}
     QMenu,QComboBox QAbstractItemView {{background:{card};color:{ink};padding:5px;border:1px solid {line};selection-background-color:{soft};selection-color:{accent}}}
     QMenu::item {{padding:9px 24px 9px 12px}}

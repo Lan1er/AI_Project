@@ -16,6 +16,7 @@ from ..storage.config import load, save
 from ..storage.library import Library
 from . import pages
 from .art import icon, logo
+from .chat import Chat
 from .imports import ImportBar
 from .knowledge import Knowledge
 from .storage import storage
@@ -46,6 +47,8 @@ class Window(QMainWindow):
         self.busy = False
         self.index = 0
         self.course_id = self.topic_id = None
+        self.chat_mode = "strict"
+        self.chat_running = False
         self.setWindowTitle("ForExam · 学习工作台")
         self.setWindowIcon(QIcon(logo()))
         self.setMinimumSize(966, 695)
@@ -149,6 +152,17 @@ class Window(QMainWindow):
 
     def theme(self):
         self.apply(replace(self.cfg, dark=not self.cfg.dark))
+        if self.index == 2:
+            page = self.scroll.widget().findChild(Chat)
+            cid, draft = page.chat_id, page.input.toPlainText()
+            self.navigate(2)
+            page = self.scroll.widget().findChild(Chat)
+            if cid is None:
+                page.new_chat()
+            else:
+                page.reload(cid)
+            page.input.setPlainText(draft)
+            return
         edits = {
             field.objectName(): field.text()
             for field in self.scroll.widget().findChildren(QLineEdit)
@@ -174,6 +188,7 @@ class Window(QMainWindow):
         page, v = box("body", pad=32, gap=22)
         title = label("学习工作台" if index == 0 else MENU[index][0], "title")
         switch = button("", self.theme, "outline", "sun" if self.cfg.dark else "moon")
+        self.theme_button = switch
         switch.setToolTip("切换明暗主题")
         now = date.today()
         v.addWidget(
@@ -191,12 +206,14 @@ class Window(QMainWindow):
             pages.home(self, v)
         elif index == 1:
             v.addWidget(Knowledge(self), 1)
+        elif index == 2:
+            v.addWidget(Chat(self), 1)
         elif index == 7:
             storage(self, v)
         elif index == 8:
             pages.settings(self, v)
         else:
-            ver = "0.4" if index == 2 else "0.6" if index == 3 else "0.7"
+            ver = "0.6" if index == 3 else "0.7"
             card, layout = box("card", pad=36, gap=20)
             layout.addWidget(label(MENU[index][0] + "将在 V" + ver + " 开放", "head"))
             layout.addWidget(label("当前可在知识库中建立索引并检索课程原文。", "muted"))
@@ -206,7 +223,7 @@ class Window(QMainWindow):
                 Qt.AlignLeft,
             )
             v.addWidget(card)
-        if index not in (0, 1):
+        if index not in (0, 1, 2):
             v.addStretch()
         # Navigation can originate inside a combo or button on the outgoing page.
         old = self.scroll.takeWidget()
@@ -216,6 +233,10 @@ class Window(QMainWindow):
         self.scroll.setWidget(page)
 
     def closeEvent(self, event):
+        if self.chat_running:
+            event.ignore()
+            self.scroll.widget().findChild(Chat).cancel()
+            return
         if self.imports.task:
             event.ignore()
             if (
