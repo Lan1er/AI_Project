@@ -2,10 +2,11 @@
 
 import asyncio
 import json
-import os
 from urllib.parse import urlsplit
 
 import httpx
+
+from ..storage.config import GEMINI_KEY, GEMINI_URL
 
 
 class ChatError(Exception):
@@ -32,12 +33,19 @@ def request_body(cfg, messages, max_tokens=2048):
         data.update(
             thinking={"type": "disabled"}, stream_options={"include_usage": True}
         )
+    if cfg.endpoint.rstrip("/") == GEMINI_URL and cfg.model == "gemini-3.1-flash-lite":
+        data.update(reasoning_effort="minimal", stream_options={"include_usage": True})
     return data
 
 
 async def stream(cfg, messages, emit, stop, transport=None, max_tokens=2048):
     cfg.validate()
-    key = os.getenv(cfg.key_name, "").strip()
+    if (
+        cfg.key_name.upper() in {GEMINI_KEY, "GEMINI_API_KEY", "GOOGLE_API_KEY"}
+        and cfg.endpoint.rstrip("/") != GEMINI_URL
+    ):
+        raise ChatError("Gemini 密钥仅能发往 Google 官方 Gemini 兼容接口。")
+    key = cfg.api_key()
     if not key:
         raise ChatError("没有找到 API 密钥，请在设置中检查环境变量名并重启程序。")
     if cfg.key_name.upper() == "DEEPSEEK_API_KEY" and (
@@ -71,7 +79,7 @@ async def stream(cfg, messages, emit, stop, transport=None, max_tokens=2048):
                 403: "没有调用权限",
                 404: "请检查服务地址或模型名",
                 422: "请求格式不受支持",
-                429: "请求过于频繁，请稍后重试",
+                429: "请求过于频繁或额度已用尽，请检查配额后重试",
             }.get(res.status_code, "服务暂不可用，请稍后重试")
             raise ChatError(f"云端请求失败（{res.status_code}），{hint}")
         async for line in res.aiter_lines():

@@ -18,7 +18,14 @@ from forexam.storage.library import Library
 
 def test_migrate_model(tmp_path):
     p = tmp_path / "test.json"
-    save(p, Settings(model="deepseek-chat"))
+    save(
+        p,
+        Settings(
+            endpoint="https://api.deepseek.com",
+            key_name="DEEPSEEK_API_KEY",
+            model="deepseek-chat",
+        ),
+    )
     assert load(p).model == "deepseek-flash"
     save(p, Settings(endpoint="https://example.com", model="deepseek-chat"))
     assert load(p).model == "deepseek-chat"
@@ -52,7 +59,11 @@ def test_memory(tmp_path):
 def test_sse(monkeypatch):
     key = "test-key-only"
     monkeypatch.setenv("DEEPSEEK_API_KEY", key)
-    cfg = Settings()
+    cfg = Settings(
+        endpoint="https://api.deepseek.com",
+        key_name="DEEPSEEK_API_KEY",
+        model="deepseek-flash",
+    )
     parts = []
 
     def ok(req):
@@ -99,6 +110,39 @@ def test_sse(monkeypatch):
     stop = Event()
     with pytest.raises(Cancelled):
         complete(cfg, [], lambda _: stop.set(), stop, httpx.MockTransport(ok))
+
+
+def test_gemini(monkeypatch):
+    cfg = Settings()
+    monkeypatch.setenv("FOREXAM_GEMINI_KEY", "mock-test-token")
+
+    def ok(req):
+        assert (
+            str(req.url)
+            == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        )
+        assert req.headers["Authorization"] == "Bearer mock-test-token"
+        body = json.loads(req.content)
+        assert (
+            body["model"] == "gemini-3.1-flash-lite"
+            and body["reasoning_effort"] == "minimal"
+        )
+        assert "thinking" not in body
+        return httpx.Response(
+            200,
+            text='data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\n',
+        )
+
+    transport = httpx.MockTransport(ok)
+    assert complete(cfg, [], lambda _: None, Event(), transport) == ("OK", None)
+    with pytest.raises(ChatError, match="Google"):
+        complete(
+            replace(cfg, endpoint="https://example.com"),
+            [],
+            lambda _: None,
+            Event(),
+            transport,
+        )
 
 
 def test_graph(tmp_path, monkeypatch):

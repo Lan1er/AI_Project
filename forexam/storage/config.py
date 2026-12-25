@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / ".local"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+GEMINI_KEY = "FOREXAM_GEMINI_KEY"
 
 
 @dataclass(frozen=True)
@@ -13,9 +15,9 @@ class Settings:
     directory: str = str(ROOT / "data")
     dark: bool = False
     auto_index: bool = False
-    endpoint: str = "https://api.deepseek.com"
-    model: str = "deepseek-flash"
-    key_name: str = "DEEPSEEK_API_KEY"
+    endpoint: str = GEMINI_URL
+    model: str = "gemini-3.1-flash-lite"
+    key_name: str = GEMINI_KEY
     geometry: str = ""
     english_search: bool = True
     advanced_rag: bool = True
@@ -38,9 +40,22 @@ class Settings:
         if not Path(self.directory).is_absolute():
             raise ValueError("请选择绝对路径")
 
+    def api_key(self):
+        value = os.getenv(self.key_name)
+        if value is None and os.name == "nt" and self.key_name.upper() == GEMINI_KEY:
+            # An already running Windows launcher may have inherited an older environment.
+            import winreg
+
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as env:
+                    value = winreg.QueryValueEx(env, GEMINI_KEY)[0]
+            except OSError:
+                return ""
+        return (value or "").strip()
+
     @property
     def configured(self):
-        return bool(os.getenv(self.key_name, "").strip())
+        return bool(self.api_key())
 
 
 def load(path):

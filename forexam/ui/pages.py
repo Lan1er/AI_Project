@@ -112,7 +112,7 @@ def settings(window, v):
     layout.addWidget(label("云端模型", "head"))
     layout.addWidget(
         label(
-            "密钥从环境变量读取。使用 AI 问答时会发送问题、近期对话及匹配的资料片段。",
+            "问答与智能练习共用云端配置。密钥从环境变量读取，提交前请确认资料可外发。",
             "muted",
         )
     )
