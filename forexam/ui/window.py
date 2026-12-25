@@ -21,6 +21,7 @@ from .imports import ImportBar
 from .knowledge import Knowledge
 from .practice import Practice
 from .storage import storage
+from .study import Study
 from .style import style
 from .widgets import box, button, label, row, rule
 from .workers import Check
@@ -211,22 +212,13 @@ class Window(QMainWindow):
             v.addWidget(Chat(self), 1)
         elif index == 3:
             v.addWidget(Practice(self), 1)
+        elif index in (4, 5, 6):
+            v.addWidget(Study(self, index), 1)
         elif index == 7:
             storage(self, v)
         elif index == 8:
             pages.settings(self, v)
-        else:
-            ver = "0.7"
-            card, layout = box("card", pad=36, gap=20)
-            layout.addWidget(label(MENU[index][0] + "将在 V" + ver + " 开放", "head"))
-            layout.addWidget(label("当前可在知识库中建立索引并检索课程原文。", "muted"))
-            layout.addWidget(
-                button("前往知识库", lambda: self.navigate(1), "primary"),
-                0,
-                Qt.AlignLeft,
-            )
-            v.addWidget(card)
-        if index not in (0, 1, 2, 3):
+        if index in (7, 8):
             v.addStretch()
         # Navigation can originate inside a combo or button on the outgoing page.
         old = self.scroll.takeWidget()

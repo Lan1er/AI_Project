@@ -284,7 +284,7 @@ class Practice(QFrame):
         size = sum(s[3] for cid in ids for s in self.db.sets(cid))
         if size and confirmed(
             self,
-            f"清空「{choice}」的 {size} 道题以及对应作答记录？此操作无法撤销，课程原件将保留。",
+            f"清空「{choice}」的 {size} 道题、对应考题和作答记录？历史成绩将随之变化。此操作无法撤销，课程原件将保留。",
         ):
             self.db.clear_practice(ids)
             self.reload()
@@ -301,7 +301,8 @@ class Practice(QFrame):
             "set": f"本组 {len(self.items)} 题",
         }[action]
         if confirmed(
-            self, f"删除{target}和对应作答记录？删除后无法恢复，课程原件将保留。"
+            self,
+            f"删除{target}、对应考题和作答记录？历史成绩将随之变化。删除后无法恢复，课程原件将保留。",
         ):
             self.db.remove_items(self.cid, sid, item[0] if item else None)
             self.reload(sid)

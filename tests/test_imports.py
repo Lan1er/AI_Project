@@ -53,7 +53,7 @@ def test_upgrade_reopen_and_scope(tmp_path):
     with db.connect() as con:
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         assert con.execute("SELECT count(*) FROM originals").fetchone()[0] == 1
-        assert con.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 5
 
 
 def test_cancel_rolls_back_and_keeps_previous(tmp_path):

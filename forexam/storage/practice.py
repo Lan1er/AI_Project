@@ -89,6 +89,7 @@ class PracticeStore:
     def rescore(self, aid, score):
         with self.connect() as db:
             db.execute("UPDATE attempts SET score=? WHERE id=?", (score, aid))
+            db.execute("DELETE FROM mastered WHERE attempt=?", (aid,))
 
     def attempts(self, course):
         with self.connect() as db:

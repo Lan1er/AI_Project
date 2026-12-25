@@ -24,6 +24,8 @@ def style(dark):
     QListWidget::item {{padding:10px 5px;border-bottom:1px solid {line}}}
     QListWidget::item:selected {{background:{soft};color:{accent}}}
     QRadioButton {{spacing:6px;color:{ink}}}
+    QFrame#metric {{background:{soft};border-radius:12px}}
+    QSpinBox {{background:{card};border:1px solid {line};padding:8px 20px 8px 10px;border-radius:8px;min-width:76px}}
     QFrame#hero {{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #5344cb,stop:1 #8277f4);border-radius:18px}}
     QLabel {{background:transparent}}
     QLabel#brand {{font: bold 23px 'Segoe UI';}}
