@@ -17,6 +17,13 @@ def style(dark):
     QMainWindow,QScrollArea,QWidget#body {{background:{bg};border:0}}
     QFrame#side {{background:{card};border-right:1px solid {line}}}
     QFrame#card {{background:{card};border:1px solid {line};border-radius:16px}}
+    QTabWidget::pane {{border:0;padding-top:8px}}
+    QTabBar::tab {{padding:9px 19px;margin-right:6px;border-radius:9px;color:{muted}}}
+    QTabBar::tab:selected {{color:{accent};background:{soft};font-weight:bold}}
+    QListWidget {{background:{card};border:1px solid {line};border-radius:9px}}
+    QListWidget::item {{padding:10px 5px;border-bottom:1px solid {line}}}
+    QListWidget::item:selected {{background:{soft};color:{accent}}}
+    QRadioButton {{spacing:6px;color:{ink}}}
     QFrame#hero {{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #5344cb,stop:1 #8277f4);border-radius:18px}}
     QLabel {{background:transparent}}
     QLabel#brand {{font: bold 23px 'Segoe UI';}}

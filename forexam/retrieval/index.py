@@ -282,6 +282,7 @@ class CourseIndex:
         limit=6,
         progress=lambda msg: None,
         stop=None,
+        document=None,
     ):
         from qdrant_client.models import FieldCondition, Filter, MatchAny
 
@@ -291,7 +292,9 @@ class CourseIndex:
         docs = {
             d.id: d
             for d in self.library.documents(self.course)
-            if d.id in summary.counts and (topic is None or (d.topic_id or 0) == topic)
+            if d.id in summary.counts
+            and (topic is None or (d.topic_id or 0) == topic)
+            and (document is None or d.id == document)
         }
         if not docs:
             raise ValueError("该范围还没有可用索引，请先更新课程索引")

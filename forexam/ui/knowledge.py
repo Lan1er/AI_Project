@@ -314,7 +314,7 @@ class Knowledge(QFrame):
         if choice == remove:
             if not confirmed(
                 self,
-                f"删除「{name}」和其中的 {len(self.docs)} 份资料、全部主题？外部文件保留。",
+                f"删除「{name}」和其中的 {len(self.docs)} 份资料、全部主题、对话、题库及作答记录？此操作无法撤销，外部文件保留。",
             ):
                 return
             self.db.remove_course(self.course)

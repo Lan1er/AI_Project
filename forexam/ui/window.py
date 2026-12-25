@@ -19,6 +19,7 @@ from .art import icon, logo
 from .chat import Chat
 from .imports import ImportBar
 from .knowledge import Knowledge
+from .practice import Practice
 from .storage import storage
 from .style import style
 from .widgets import box, button, label, row, rule
@@ -208,12 +209,14 @@ class Window(QMainWindow):
             v.addWidget(Knowledge(self), 1)
         elif index == 2:
             v.addWidget(Chat(self), 1)
+        elif index == 3:
+            v.addWidget(Practice(self), 1)
         elif index == 7:
             storage(self, v)
         elif index == 8:
             pages.settings(self, v)
         else:
-            ver = "0.6" if index == 3 else "0.7"
+            ver = "0.7"
             card, layout = box("card", pad=36, gap=20)
             layout.addWidget(label(MENU[index][0] + "将在 V" + ver + " 开放", "head"))
             layout.addWidget(label("当前可在知识库中建立索引并检索课程原文。", "muted"))
@@ -223,7 +226,7 @@ class Window(QMainWindow):
                 Qt.AlignLeft,
             )
             v.addWidget(card)
-        if index not in (0, 1, 2):
+        if index not in (0, 1, 2, 3):
             v.addStretch()
         # Navigation can originate inside a combo or button on the outgoing page.
         old = self.scroll.takeWidget()
