@@ -83,6 +83,9 @@ class Documents:
                 raise ValueError("该课程已有同名主题") from None
 
     def remove_course(self, course):
+        from ..retrieval.index import CourseIndex
+
+        CourseIndex(self, course).clear()
         with self.connect() as db:
             db.execute("DELETE FROM courses WHERE id=?", (course,))
 
@@ -91,6 +94,9 @@ class Documents:
             db.execute("DELETE FROM topics WHERE course_id=? AND id=?", (course, topic))
 
     def remove_document(self, course, doc):
+        from ..retrieval.index import CourseIndex
+
+        CourseIndex(self, course).discard(doc)
         with self.connect() as db:
             db.execute(
                 "DELETE FROM documents WHERE course_id=? AND id=?", (course, doc)

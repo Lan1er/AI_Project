@@ -18,6 +18,7 @@ from . import pages
 from .art import icon, logo
 from .imports import ImportBar
 from .knowledge import Knowledge
+from .storage import storage
 from .style import style
 from .widgets import box, button, label, row, rule
 from .workers import Check
@@ -106,12 +107,11 @@ class Window(QMainWindow):
         self.cfg, self.library = new, library
 
     def imported(self):
+        self.refresh()
         if self.index == 1:
             view = self.scroll.widget().findChild(Knowledge)
             if view and hasattr(view, "table"):
-                view.docs = self.library.documents(view.course)
-                view.set_busy(False)
-                view.populate()
+                view.reload()
         elif self.index in (0, 7):
             self.navigate(self.index)
 
@@ -192,16 +192,14 @@ class Window(QMainWindow):
         elif index == 1:
             v.addWidget(Knowledge(self), 1)
         elif index == 7:
-            pages.storage(self, v)
+            storage(self, v)
         elif index == 8:
             pages.settings(self, v)
         else:
             ver = "0.4" if index == 2 else "0.6" if index == 3 else "0.7"
             card, layout = box("card", pad=36, gap=20)
             layout.addWidget(label(MENU[index][0] + "将在 V" + ver + " 开放", "head"))
-            layout.addWidget(
-                label("当前版本支持创建课程、检查本地环境和管理设置。", "muted")
-            )
+            layout.addWidget(label("当前可在知识库中建立索引并检索课程原文。", "muted"))
             layout.addWidget(
                 button("前往知识库", lambda: self.navigate(1), "primary"),
                 0,

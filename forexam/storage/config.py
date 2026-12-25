@@ -12,6 +12,7 @@ LOCAL = ROOT / ".local"
 class Settings:
     directory: str = str(ROOT / "data")
     dark: bool = False
+    auto_index: bool = False
     endpoint: str = "https://api.deepseek.com"
     model: str = "deepseek-chat"
     key_name: str = "DEEPSEEK_API_KEY"

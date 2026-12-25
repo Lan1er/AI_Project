@@ -1,10 +1,11 @@
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QCursor, QIcon, QPainter
+from PySide6.QtGui import QCursor, QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QComboBox,
+    QCheckBox,
     QFileDialog,
     QFrame,
     QHeaderView,
@@ -19,10 +20,13 @@ from PySide6.QtWidgets import (
 )
 
 from ..ingestion.readers import READERS
+from ..retrieval.index import CourseIndex
 from ..services.importer import ImportBatch
 from .art import svg
+from .index_tasks import run_task
 from .preview import Preview
-from .widgets import box, button, label, row
+from .search import Search, update_index
+from .widgets import box, button, label, limited_combo, row
 
 
 class DropZone(QFrame):
@@ -61,30 +65,6 @@ class DropZone(QFrame):
             event.setDropAction(Qt.CopyAction)
             event.accept()
             self.files.emit(paths)
-
-
-class Picker(QComboBox):
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        p = QPainter(self)
-        p.drawPixmap(
-            self.width() - 27,
-            self.height() // 2 - 8,
-            svg(
-                '<path d="M3 6L8 11L13 6" stroke="#9195b3" stroke-width="2" fill="none"/>',
-                16,
-                16,
-            ),
-        )
-        p.end()
-
-
-def limited_combo():
-    field = Picker()
-    field.setMinimumContentsLength(5)
-    field.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-    field.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-    return field
 
 
 def confirmed(parent, message):
@@ -207,6 +187,28 @@ class Knowledge(QFrame):
         strip.layout().setStretch(1, 1)
         zone_layout.addWidget(strip)
         self.v.addWidget(self.zone)
+        self.summary = label("", "muted")
+        self.summary.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.auto = QCheckBox("导入后更新")
+        self.auto.setChecked(self.host.cfg.auto_index)
+        self.auto.setToolTip(
+            "开启后，成功导入新资料时自动更新所在课程的 BGE-M3 和 BM25 索引"
+        )
+        self.auto.toggled.connect(
+            lambda enabled: self.host.apply(replace(self.host.cfg, auto_index=enabled))
+        )
+        self.update_btn = button("更新索引", self.build, "outline", "refresh")
+        self.update_btn.setToolTip("为整门课程建立索引，仅处理新增或变更的资料")
+        self.lookup_btn = button("检索原文", self.lookup, "primary")
+        strip = row(
+            label("BGE-M3", "pill"),
+            self.summary,
+            self.auto,
+            self.update_btn,
+            self.lookup_btn,
+        )
+        strip.layout().setStretch(1, 1)
+        self.v.addWidget(strip)
         panel, layout = box("card", pad=18, gap=12)
         self.count = label("", "pill")
         self.search = QLineEdit()
@@ -217,7 +219,7 @@ class Knowledge(QFrame):
         layout.addWidget(row(label("课程资料", "head"), self.count, None, self.search))
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(
-            ["文件名", "主题", "大小", "解析结果", "操作"]
+            ["文件名", "主题", "大小", "索引状态", "操作"]
         )
         self.table.verticalHeader().hide()
         self.table.setShowGrid(False)
@@ -241,13 +243,54 @@ class Knowledge(QFrame):
         self.empty.setMinimumHeight(155)
         layout.addWidget(self.empty, 1)
         self.v.addWidget(panel, 1)
-        self.docs = self.db.documents(self.course)
+        self.reload()
         self.switch_topic()
+
+    def reload(self):
+        self.docs = self.db.documents(self.course)
+        state = CourseIndex(self.db, self.course).summary()
+        self.state = state
+        n = len(state.counts) if state.ready else 0
+        text = (
+            f"已索引 {n}/{len(self.docs)} 份 · {sum(state.counts.values())} 个片段"
+            if state.ready
+            else ("仅关键词索引" if state.counts else "等待建立索引")
+        )
+        self.summary.setText(text)
+        self.summary.setToolTip("整门课程 · " + text)
         self.set_busy(bool(self.host.imports.task))
+        self.populate()
+
+    def build(self):
+        n = update_index(self.host, self.db, self.course)
+        self.host.refresh()
+        self.reload()
+        if n == 0:
+            self.summary.setText("已是最新 · 无需更新")
+
+    def lookup(self):
+        scope = (
+            self.course_picker.currentText()
+            + "   /   "
+            + self.topic_picker.currentText()
+        )
+        dlg = Search(
+            self,
+            self.db,
+            self.course,
+            self.topic_picker.currentData(),
+            scope,
+            self.state.ready,
+        )
+        dlg.exec()
+        dlg.deleteLater()
+        self.host.refresh()
 
     def set_busy(self, busy):
-        for control in (self.zone, self.options, self.edit):
+        for control in (self.zone, self.options, self.edit, self.auto):
             control.setEnabled(not busy)
+        self.update_btn.setEnabled(not busy and bool(self.docs))
+        self.lookup_btn.setEnabled(not busy and bool(self.state.counts))
 
     def switch_course(self):
         self.host.open_course(self.course_picker.currentData())
@@ -332,7 +375,8 @@ class Knowledge(QFrame):
         self.host.imports.start(
             ImportBatch(
                 self.db, self.course, self.topic_picker.currentData() or None, paths
-            )
+            ),
+            self.auto.isChecked(),
         )
         self.set_busy(True)
 
@@ -383,6 +427,15 @@ class Knowledge(QFrame):
                         )
                     )
                 item.setToolTip(text + ("\n导入日期  " + doc.added if not j else ""))
+                if j == 3:
+                    n = self.state.counts.get(doc.id, 0)
+                    status = (
+                        f"{n} 个片段"
+                        if n and self.state.ready
+                        else ("仅关键词" if n else "待索引")
+                    )
+                    item.setToolTip(f"{doc.chars:,} 字 · {status}")
+                    item.setText(status)
                 self.table.setItem(i, j, item)
             actions = row(
                 button("预览", lambda _, d=doc: self.preview(d), "smallAction"),
@@ -415,8 +468,12 @@ class Knowledge(QFrame):
         elif action == delete and confirmed(
             self, f"删除「{doc.name}」的库内副本和解析文字？原始文件不受影响。"
         ):
-            self.db.remove_document(self.course, doc.id)
+            run_task(
+                self,
+                "移除资料与索引",
+                lambda *_: self.db.remove_document(self.course, doc.id),
+                False,
+            )
         else:
             return
-        self.docs = self.db.documents(self.course)
-        self.populate()
+        self.reload()

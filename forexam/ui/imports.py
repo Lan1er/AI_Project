@@ -1,5 +1,7 @@
 """Window-owned import task. Page navigation does not interrupt a batch."""
 
+import logging
+
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
 from PySide6.QtWidgets import (
     QDialog,
@@ -10,6 +12,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ..retrieval.index import CourseIndex, Stopped
 from .widgets import button, label, row
 
 
@@ -19,14 +22,35 @@ class Events(QObject):
 
 
 class Task(QRunnable):
-    def __init__(self, batch):
+    def __init__(self, batch, auto_index):
         super().__init__()
         self.batch = batch
+        self.auto_index = auto_index
+        self.note = ""
         self.events = Events()
 
     @Slot()
     def run(self):
         results = self.batch.run(self.events.progress.emit)
+        if (
+            self.auto_index
+            and not self.batch.stop.is_set()
+            and any(r.status == "已导入" for r in results)
+        ):
+            try:
+                idx = CourseIndex(self.batch.library, self.batch.course)
+                n = idx.build(
+                    progress=lambda msg: self.events.progress.emit(
+                        len(results) - 1, "更新索引", msg
+                    ),
+                    stop=self.batch.stop,
+                )
+                self.note = f"已更新 {n} 份索引"
+            except Stopped:
+                self.note = "索引已取消，资料已保存"
+            except Exception as exc:
+                logging.getLogger(__name__).exception("Post-import indexing failed")
+                self.note = f"索引失败，资料已保存。{exc}"
         self.events.finished.emit(results)
 
 
@@ -53,7 +77,7 @@ class ImportBar(QFrame):
         v.addWidget(self.bar)
         self.hide()
 
-    def start(self, batch):
+    def start(self, batch, auto_index=False):
         if self.task:
             raise ValueError("请等待当前批次完成")
         self.total = len(batch.paths)
@@ -66,7 +90,7 @@ class ImportBar(QFrame):
         self.dismiss.hide()
         self.bar.show()
         self.show()
-        self.task = Task(batch)
+        self.task = Task(batch, auto_index)
         self.task.events.progress.connect(self.progress)
         self.task.events.finished.connect(self.finish)
         QThreadPool.globalInstance().start(self.task)
@@ -91,6 +115,7 @@ class ImportBar(QFrame):
 
     @Slot(object)
     def finish(self, results):
+        note = self.task.note
         self.task = None
         self.results = results
         self.bar.hide()
@@ -103,8 +128,10 @@ class ImportBar(QFrame):
         ]
         if self.total > len(results):
             counts.append(f"已取消 {self.total - len(results)}")
+        if note:
+            counts.append(note)
         self.text.setText("    ·    ".join(counts))
-        self.text.setToolTip("")
+        self.text.setToolTip(self.text.text())
         self.complete.emit()
 
     def show_details(self):

@@ -1,8 +1,7 @@
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QLineEdit, QMessageBox
 
 from .art import books, icon
@@ -105,36 +104,6 @@ def home(window, v):
     h.addWidget(course_list(window, True), 1)
     h.addWidget(status(window))
     v.addWidget(body, 1)
-
-
-def storage(window, v):
-    card, layout = box("card", pad=24, gap=18)
-    path = window.library.path
-    layout.addWidget(label("本地资料库", "head"))
-    desc = label(str(path.parent), "muted")
-    desc.setWordWrap(True)
-    layout.addWidget(desc)
-    layout.addWidget(rule())
-    layout.addWidget(
-        row(
-            label("资料库（含文件副本和解析内容）"),
-            None,
-            label(f"{path.stat().st_size / 1024:,.1f} KiB", "pill"),
-        )
-    )
-    layout.addWidget(
-        row(
-            button(
-                "打开目录",
-                lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent))),
-                "outline",
-            ),
-            button("切换目录", lambda: window.navigate(8), "outline"),
-            None,
-        )
-    )
-    layout.addWidget(label("向量库清理功能将在 V0.3 随资料索引一起开放。", "muted"))
-    v.addWidget(card)
 
 
 def settings(window, v):

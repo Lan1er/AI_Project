@@ -1,14 +1,17 @@
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
-from .art import icon
+from .art import icon, svg
 
 
 def label(text, kind=""):
@@ -53,3 +56,27 @@ def rule():
     w = label("", "rule")
     w.setFixedHeight(1)
     return w
+
+
+class Picker(QComboBox):
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.drawPixmap(
+            self.width() - 27,
+            self.height() // 2 - 8,
+            svg(
+                '<path d="M3 6L8 11L13 6" stroke="#9195b3" stroke-width="2" fill="none"/>',
+                16,
+                16,
+            ),
+        )
+        p.end()
+
+
+def limited_combo():
+    field = Picker()
+    field.setMinimumContentsLength(5)
+    field.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    field.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+    return field

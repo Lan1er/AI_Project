@@ -34,6 +34,10 @@ def style(dark):
     QPushButton#nav:checked {{background:{soft};color:{accent};font-weight:bold}}
     QPushButton#primary {{background:#6356dc;color:white;font-weight:bold;padding:10px 18px}}
     QPushButton#primary:hover {{background:#786bf2}}
+    QPushButton#danger {{background:{card};color:#da5b5b;border:1px solid #da7878;padding:9px 14px}}
+    QPushButton#danger:hover {{color:white;background:#ce5353}}
+    QPushButton#danger:disabled,QPushButton#primary:disabled {{background:{line};color:{muted};border:0}}
+    QCheckBox {{spacing:6px;font-size:13px;color:{muted}}}
     QPushButton#cta {{background:white;color:#5444c9;font-weight:bold;padding:10px 18px}}
     QPushButton#cta:hover {{background:#ebe9ff}}
     QPushButton#outline,QLineEdit {{border:1px solid {line};border-radius:9px;background:{card};padding:9px 12px}}
@@ -41,7 +45,7 @@ def style(dark):
     QDialog,QMenu {{background:{card}}}
     QFrame#drop {{background:{soft};border:1px dashed {accent};border-radius:15px}}
     QFrame#drop[active="true"] {{border:3px solid {accent}}}
-    QComboBox,QPlainTextEdit {{border:1px solid {line};background:{card};border-radius:9px;padding:9px 12px;selection-background-color:#6755df;selection-color:white}}
+    QComboBox,QPlainTextEdit,QTextBrowser {{border:1px solid {line};background:{card};border-radius:9px;padding:9px 12px;selection-background-color:#6755df;selection-color:white}}
     QComboBox::drop-down {{border:none;width:27px}}
     QMenu,QComboBox QAbstractItemView {{background:{card};color:{ink};padding:5px;border:1px solid {line};selection-background-color:{soft};selection-color:{accent}}}
     QMenu::item {{padding:9px 24px 9px 12px}}
