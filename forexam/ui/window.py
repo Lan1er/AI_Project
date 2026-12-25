@@ -16,6 +16,8 @@ from ..storage.config import load, save
 from ..storage.library import Library
 from . import pages
 from .art import icon, logo
+from .imports import ImportBar
+from .knowledge import Knowledge
 from .style import style
 from .widgets import box, button, label, row, rule
 from .workers import Check
@@ -42,6 +44,7 @@ class Window(QMainWindow):
         self.health = None, "检测中"
         self.busy = False
         self.index = 0
+        self.course_id = self.topic_id = None
         self.setWindowTitle("ForExam · 学习工作台")
         self.setWindowIcon(QIcon(logo()))
         self.setMinimumSize(966, 695)
@@ -78,19 +81,44 @@ class Window(QMainWindow):
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        h.addWidget(self.scroll, 1)
+        right, content = box(gap=0)
+        content.addWidget(self.scroll, 1)
+        self.imports = ImportBar()
+        self.imports.complete.connect(self.imported)
+        content.addWidget(self.imports)
+        h.addWidget(right, 1)
         self.navigate(0)
         self.refresh()
 
     def apply(self, new):
         new.validate()
+        if new.directory != self.cfg.directory and self.imports.task:
+            raise ValueError("正在导入，请等待完成后再切换资料库")
         library = (
             Library(new.directory)
             if new.directory != self.cfg.directory
             else self.library
         )
         save(self.path, new)
+        if new.directory != self.cfg.directory:
+            self.course_id = self.topic_id = None
+            self.imports.hide()
         self.cfg, self.library = new, library
+
+    def imported(self):
+        if self.index == 1:
+            view = self.scroll.widget().findChild(Knowledge)
+            if view and hasattr(view, "table"):
+                view.docs = self.library.documents(view.course)
+                view.set_busy(False)
+                view.populate()
+        elif self.index in (0, 7):
+            self.navigate(self.index)
+
+    def open_course(self, course):
+        self.course_id = course
+        self.topic_id = None
+        self.navigate(1)
 
     def create(self):
         dlg = QInputDialog(self)
@@ -102,8 +130,8 @@ class Window(QMainWindow):
         dlg.resize(355, 150)
         dlg.findChild(QLineEdit).setMaxLength(60)
         if dlg.exec():
-            self.library.create(dlg.textValue())
-            self.navigate(self.index)
+            self.open_course(self.library.create(dlg.textValue()))
+        dlg.deleteLater()
 
     def refresh(self):
         if self.busy:
@@ -162,8 +190,7 @@ class Window(QMainWindow):
         if index == 0:
             pages.home(self, v)
         elif index == 1:
-            v.addWidget(pages.course_list(self))
-            v.addWidget(label("文件导入与主题管理将在 V0.2 开放。", "muted"))
+            v.addWidget(Knowledge(self), 1)
         elif index == 7:
             pages.storage(self, v)
         elif index == 8:
@@ -181,11 +208,30 @@ class Window(QMainWindow):
                 Qt.AlignLeft,
             )
             v.addWidget(card)
-        if index != 0:
+        if index not in (0, 1):
             v.addStretch()
+        # Navigation can originate inside a combo or button on the outgoing page.
+        old = self.scroll.takeWidget()
+        if old is not None:
+            old.hide()
+            old.deleteLater()
         self.scroll.setWidget(page)
 
     def closeEvent(self, event):
+        if self.imports.task:
+            event.ignore()
+            if (
+                QMessageBox.question(
+                    self,
+                    "正在导入",
+                    "取消剩余导入？已完成的资料会保留，停止后可关闭窗口。",
+                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.No,
+                )
+                == QMessageBox.Yes
+            ):
+                self.imports.stop()
+            return
         try:
             save(
                 self.path,

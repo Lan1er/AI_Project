@@ -47,6 +47,7 @@ def course_list(window, home=False):
         v.addWidget(label("还没有课程"), 0, Qt.AlignCenter)
         v.addWidget(label("新建课程后，会在这里显示。", "muted"), 0, Qt.AlignCenter)
         v.addStretch()
+    ids = {name: cid for cid, name, _ in window.library.catalogue()}
     for name, created, count in courses[:3] if home else courses:
         mark = label("")
         mark.setPixmap(icon("book", "#8577e9").pixmap(24, 24))
@@ -56,7 +57,9 @@ def course_list(window, home=False):
         from PySide6.QtWidgets import QSizePolicy
 
         text.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        info = row(mark, text, label(f"{count} 份资料   ·   {created}", "muted"))
+        go = button("", lambda _, cid=ids[name]: window.open_course(cid), "", "arrow")
+        go.setToolTip("打开课程")
+        info = row(mark, text, label(f"{count} 份资料   ·   {created}", "muted"), go)
         info.layout().setStretch(1, 1)
         v.addWidget(info)
     if courses:
@@ -114,7 +117,7 @@ def storage(window, v):
     layout.addWidget(rule())
     layout.addWidget(
         row(
-            label("课程数据库"),
+            label("资料库（含文件副本和解析内容）"),
             None,
             label(f"{path.stat().st_size / 1024:,.1f} KiB", "pill"),
         )

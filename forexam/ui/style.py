@@ -39,6 +39,20 @@ def style(dark):
     QPushButton#outline,QLineEdit {{border:1px solid {line};border-radius:9px;background:{card};padding:9px 12px}}
     QPushButton#outline:hover,QLineEdit:focus {{border:1px solid {accent}}}
     QDialog,QMenu {{background:{card}}}
+    QFrame#drop {{background:{soft};border:1px dashed {accent};border-radius:15px}}
+    QFrame#drop[active="true"] {{border:3px solid {accent}}}
+    QComboBox,QPlainTextEdit {{border:1px solid {line};background:{card};border-radius:9px;padding:9px 12px;selection-background-color:#6755df;selection-color:white}}
+    QComboBox::drop-down {{border:none;width:27px}}
+    QMenu,QComboBox QAbstractItemView {{background:{card};color:{ink};padding:5px;border:1px solid {line};selection-background-color:{soft};selection-color:{accent}}}
+    QMenu::item {{padding:9px 24px 9px 12px}}
+    QMenu::item:selected {{color:{accent};background:{soft}}}
+    QTableWidget {{border:none;gridline-color:{line};background:{card};selection-background-color:{soft};selection-color:{accent}}}
+    QTableWidget::item {{border-bottom:1px solid {line};padding:0 5px;font-size:13px}}
+    QHeaderView::section {{background:{bg};color:{muted};padding:8px 5px;border:0;font-size:12px}}
+    QPushButton#smallAction {{color:{accent};padding:7px 4px;font-size:13px}}
+    QProgressBar {{background:{line};border:0}}
+    QProgressBar::chunk {{background:{accent}}}
+    QPushButton:disabled {{color:{muted};background:{line}}}
     QScrollBar:vertical{{background:transparent;width:8px}}
     QScrollBar::handle:vertical{{background:{line};min-height:30px;border-radius:4px}}
     QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{{height:0}}
