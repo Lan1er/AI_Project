@@ -5,7 +5,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QThreadPool, QTimer
-from PySide6.QtWidgets import QApplication, QLineEdit, QPushButton
+from PySide6.QtWidgets import QApplication, QCheckBox, QLineEdit, QPushButton
 
 from forexam.services.health import probe
 from forexam.storage.config import Settings, load, save
@@ -67,8 +67,14 @@ def test_ui(tmp_path):
     field().setText("test-model")
     w.theme()
     assert field().text() == "test-model"
+    toggle = next(
+        b for b in w.scroll.widget().findChildren(QCheckBox) if "增强混合" in b.text()
+    )
+    assert toggle.isChecked()
+    toggle.click()
     w.scroll.widget().findChild(QPushButton, "primary").click()
     assert w.index == 0
+    assert not load(path).advanced_rag and load(path).english_search
 
     def accept():
         dlg = app.activeModalWidget()

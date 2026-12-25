@@ -1,7 +1,7 @@
 """Scope each conversation to one course, topic and answering policy."""
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 CHAT_SCHEMA = """
 ALTER TABLE conversations ADD COLUMN mode TEXT NOT NULL DEFAULT 'strict';
@@ -42,6 +42,7 @@ class Turn:
     tokens: int | None = None
     grounded: bool = True
     notice: str = ""
+    trace: list[str] = field(default_factory=list)
 
 
 class Chats:

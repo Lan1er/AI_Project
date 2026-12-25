@@ -1,5 +1,6 @@
 """Course-scoped dense and keyword retrieval, with a replaceable local encoder."""
 
+import math
 import sqlite3
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
@@ -8,6 +9,7 @@ from threading import Event
 from .chunks import VERSION, chunks, tokens
 from .embedding import DIM, LocalModel
 from .files import SQL, VECTOR, Files, size
+from .ranking import FILLER, POOL, Hit, rerank
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (digest TEXT, version TEXT);
@@ -27,16 +29,6 @@ class Summary:
     vectors: int
     keywords: int
     ready: bool
-
-
-@dataclass(frozen=True)
-class Hit:
-    doc: int
-    filename: str
-    location: str
-    text: str
-    similarity: float | None
-    keyword_rank: int | None
 
 
 @contextmanager
@@ -72,6 +64,66 @@ def forget(db, client, name, doc):
         "DELETE FROM words WHERE rowid IN (SELECT id FROM chunks WHERE doc=?)", (doc,)
     )
     db.execute("DELETE FROM chunks WHERE doc=?", (doc,))
+
+
+def lexical_ranks(db, docs, terms, limit):
+    if not terms:
+        return {}
+    expr = " OR ".join(f'"{term}"' for term in terms)
+    placeholders = ",".join("?" for _ in docs)
+    rows = db.execute(
+        f"""SELECT words.rowid FROM words JOIN chunks ON chunks.id=words.rowid
+            WHERE words MATCH ? AND chunks.doc IN ({placeholders})
+            ORDER BY bm25(words),words.rowid LIMIT ?""",
+        (expr, *docs, limit),
+    )
+    return {row[0]: rank for rank, row in enumerate(rows, 1)}
+
+
+def candidate_scores(client, name, vec, semantic, lexical):
+    # BM25-only candidates need a real cosine for the evidence gate too.
+    # Qdrant stores unit vectors for COSINE. Reuse the one query embedding.
+    scores = dict(semantic)
+    missing = lexical.keys() - semantic.keys()
+    if missing:
+        norm = math.hypot(*vec) or 1
+        for point in client.retrieve(
+            name, ids=list(missing), with_vectors=True, with_payload=False
+        ):
+            scores[point.id] = math.sumprod(vec, point.vector) / norm
+    return scores
+
+
+def candidates(db, docs, semantic, lexical, scores, terms):
+    ranks = {pid: i for i, pid in enumerate(semantic, 1)}
+    placeholders = ",".join("?" for _ in scores)
+    rows = {
+        pid: (doc, loc, body, indexed)
+        for pid, doc, loc, body, indexed in db.execute(
+            f"""SELECT chunks.id,doc,loc,body,terms FROM chunks
+                JOIN words ON words.rowid=chunks.id WHERE chunks.id IN ({placeholders})""",
+            tuple(scores),
+        )
+    }
+    for pid in dict.fromkeys([*semantic, *lexical]):
+        if pid not in rows:
+            continue
+        doc, loc, text, indexed = rows[pid]
+        if doc not in docs:
+            continue
+        found = set(indexed.split())
+        yield Hit(
+            doc,
+            docs[doc].name,
+            loc,
+            text,
+            scores[pid],
+            lexical.get(pid),
+            pid,
+            ranks.get(pid),
+            tuple(t for t in terms if t in found),
+            len(terms),
+        )
 
 
 class CourseIndex:
@@ -245,12 +297,23 @@ class CourseIndex:
             raise ValueError("该范围还没有可用索引，请先更新课程索引")
         if not query.strip():
             return []
-        if mode not in ("hybrid", "keyword", "dense"):
+        if mode not in ("advanced", "hybrid", "keyword", "dense"):
             raise ValueError("未知检索方式")
-        k = max(20, limit * 3)
+        advanced = mode == "advanced"
+        k = POOL if advanced else max(20, limit * 3)
         semantic = {}
         lexical = {}
+        terms = []
         with sql(files.live, True) as db:
+            if mode != "dense":
+                progress("正在检索 BM25 关键词索引")
+                terms = list(dict.fromkeys(tokens(query)))
+                if advanced:
+                    terms = [t for t in terms if t not in FILLER]
+                terms = terms[:64]
+                lexical = lexical_ranks(db, docs, terms, k)
+            if stop and stop.is_set():
+                raise Stopped()
             if mode != "keyword":
                 if not summary.ready:
                     raise ValueError("向量已清空，请更新索引或使用关键词检索")
@@ -279,18 +342,16 @@ class CourseIndex:
                         ),
                     )
                     semantic = {p.id: p.score for p in result.points}
-            if mode != "dense":
-                progress("正在检索 BM25 关键词索引")
-                terms = list(dict.fromkeys(tokens(query)))[:64]
-                if terms:
-                    expr = " OR ".join(f'"{term}"' for term in terms)
-                    placeholders = ",".join("?" for _ in docs)
-                    rows = db.execute(
-                        f"""SELECT words.rowid FROM words JOIN chunks ON chunks.id=words.rowid
-                       WHERE words MATCH ? AND chunks.doc IN ({placeholders}) ORDER BY bm25(words),words.rowid LIMIT ?""",
-                        (expr, *docs, k),
-                    )
-                    lexical = {row[0]: rank for rank, row in enumerate(rows, 1)}
+                    if advanced:
+                        scores = candidate_scores(
+                            client, files.name, vec, semantic, lexical
+                        )
+                if advanced:
+                    if stop and stop.is_set():
+                        raise Stopped()
+                    progress("正在按关键词覆盖和内容差异重排…")
+                    pool = list(candidates(db, docs, semantic, lexical, scores, terms))
+                    return rerank(pool, terms, limit)
             # Reciprocal rank fusion avoids mixing BM25 and cosine score scales.
             scores = {}
             for ranking in (semantic, lexical):

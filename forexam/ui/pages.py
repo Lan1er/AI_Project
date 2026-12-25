@@ -121,6 +121,11 @@ def settings(window, v):
     )
     english_search.setChecked(cfg.english_search)
     layout.addWidget(english_search)
+    advanced_rag = QCheckBox(
+        "AI 问答使用增强混合检索（本地重排、去重与同页上下文补全）"
+    )
+    advanced_rag.setChecked(cfg.advanced_rag)
+    layout.addWidget(advanced_rag)
     fields = {}
     for key, title in [
         ("endpoint", "API 地址"),
@@ -163,6 +168,7 @@ def settings(window, v):
         new = replace(
             window.cfg,
             english_search=english_search.isChecked(),
+            advanced_rag=advanced_rag.isChecked(),
             **{k: e.text().strip() for k, e in fields.items()},
         )
         if (

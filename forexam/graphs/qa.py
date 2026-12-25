@@ -5,7 +5,9 @@ import re
 import time
 from typing import TypedDict
 
+from ..retrieval.context import MAX_REFS, expand_context
 from ..retrieval.index import CourseIndex
+from ..retrieval.ranking import POOL, normalized
 from ..services.cloud import ChatError, check, complete
 from ..storage.chats import Turn
 from . import cross_language
@@ -38,6 +40,7 @@ class State(TypedDict, total=False):
     result: Turn
     fallback: bool
     unindexed: bool
+    trace: list[str]
 
 
 def expand(question, history):
@@ -89,8 +92,12 @@ def eligible(doc):
 def references(db, course, documents):
     refs = []
     excerpts = []
+    seen = set()
     for doc in documents:
         meta = doc.metadata
+        key = normalized(doc.page_content)
+        if key in seen:
+            continue
         with db.connect() as con:
             row = con.execute(
                 "SELECT digest FROM documents WHERE id=? AND course_id=?",
@@ -98,11 +105,12 @@ def references(db, course, documents):
             ).fetchone()
         if not row:
             continue
+        seen.add(key)
         refs.append({**meta, "digest": row[0], "key": doc.page_content[:72]})
         excerpts.append(
             {"编号": len(refs), "位置": meta["location"], "内容": doc.page_content}
         )
-        if len(refs) == 5:
+        if len(refs) == MAX_REFS:
             break
     return refs, excerpts
 
@@ -143,25 +151,35 @@ def ask(
         }
         if not allowed.intersection(summary.counts):
             return {"refs": [], "context": [], "unindexed": True}
+        advanced = cfg.advanced_rag and summary.ready
+        mode = "advanced" if advanced else "hybrid" if summary.ready else "keyword"
         engine = retriever or CourseRetriever(
-            index=idx, topic=scope.topic, mode="hybrid" if summary.ready else "keyword"
+            index=idx, topic=scope.topic, mode=mode, limit=2 * POOL if advanced else 6
         )
+        label = {"advanced": "增强混合", "hybrid": "基础混合", "keyword": "仅关键词"}[
+            mode
+        ]
+        trace = [label]
 
-        def search(query):
+        def search(query, stage):
             check(stop)
             try:
                 hits = engine.invoke(query)
             except (RuntimeError, ValueError) as exc:
                 raise ChatError(f"本地检索失败，请检查 Ollama 与索引。{exc}") from None
             check(stop)
-            return [d for d in hits if d.metadata["document_id"] in allowed]
+            scoped = [d for d in hits if d.metadata["document_id"] in allowed]
+            trace.append(
+                f"{stage}   ·   候选 {len(scoped)} 段   ·   通过筛选 {sum(map(eligible, scoped))} 段"
+            )
+            return scoped
 
         query = state["query"]
-        hits = search(query)
+        hits = search(query, "首次检索")
         if not any(map(eligible, hits)) and query != question[:500]:
             status("改用当前问题重新检索…")
             query = question[:500]
-            hits = search(query)
+            hits = search(query, "当前问题")
         documents = list(filter(eligible, hits))
         if (
             not documents
@@ -172,7 +190,7 @@ def ask(
             if subject and subject != query.rstrip("？?。"):
                 status("正在本地检索核心词…")
                 query = subject
-                documents = list(filter(eligible, search(query)))
+                documents = list(filter(eligible, search(query, "核心词")))
 
         info = {}
         if (
@@ -190,7 +208,7 @@ def ask(
                 check(stop)
                 if terms:
                     status("正在本地补查英文资料…")
-                    extra = list(filter(eligible, search(terms)))
+                    extra = list(filter(eligible, search(terms, "英文补查")))
                     query += "\n英文检索词：" + terms
                     if extra:
                         documents = cross_language.combine(documents, extra)
@@ -200,8 +218,15 @@ def ask(
                 info.setdefault("search_tokens", None)
                 check(stop)
         refs, context = references(db, scope.course, documents)
+        if advanced and refs:
+            check(stop)
+            expand_context(idx, refs, context)
+        trace.append(
+            f"选用 {len(refs)} 段   ·   正文共 {sum(len(e['内容']) for e in context)} 字符"
+        )
         return {
             "query": query,
+            "trace": trace,
             "refs": refs,
             "context": context,
             "fallback": not summary.ready,
@@ -224,6 +249,7 @@ def ask(
                 state["query"],
                 grounded=False,
                 notice="未请求云端",
+                trace=state.get("trace", []),
             )
         }
 
@@ -277,6 +303,7 @@ def ask(
                 state.get("tokens"),
                 grounded,
                 notice,
+                trace=state.get("trace", []),
             )
         }
 

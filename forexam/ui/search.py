@@ -42,21 +42,26 @@ class Search(QDialog):
         self.query.setClearButtonEnabled(True)
         self.mode = Picker()
         self.mode.setMinimumWidth(158)
-        self.mode.addItem("混合检索", "hybrid")
+        self.mode.addItem("增强混合", "advanced")
+        self.mode.addItem("基础混合", "hybrid")
         self.mode.addItem("语义检索", "dense")
         self.mode.addItem("关键词 BM25", "keyword")
         if not ready:
-            self.mode.setCurrentIndex(2)
+            self.mode.setCurrentIndex(self.mode.findData("keyword"))
+        self.limit = Picker()
+        self.limit.setMinimumWidth(110)
+        for count in (6, 12, 20):
+            self.limit.addItem(f"前 {count} 段", count)
         go = button("检索", self.search, "primary")
         go.setAutoDefault(False)
-        layout.addWidget(row(self.query, self.mode, go))
+        layout.addWidget(row(self.query, self.mode, self.limit, go))
         self.query.returnPressed.connect(self.search)
         self.results = QTextBrowser()
         self.results.setOpenLinks(False)
         self.results.anchorClicked.connect(self.open_hit)
         self.results.setReadOnly(True)
         self.results.setPlaceholderText(
-            "混合检索会合并 BGE-M3 语义匹配与 BM25 关键词排名。\n\n仅展示本地资料片段，不调用云端大模型。"
+            "增强混合检索会根据语义、关键词覆盖和片段重复程度重排。\n\n可切换至基础混合检索对照结果。所有检索均在本机进行。"
         )
         layout.addWidget(self.results)
         self.footer = label("仅搜索已建立索引的资料", "muted")
@@ -82,13 +87,15 @@ class Search(QDialog):
             self.query.setFocus()
             return
         mode = self.mode.currentData()
+        count = self.limit.currentData()
+        method = self.mode.currentText()
         self.results.clear()
         self.footer.setText("仅搜索已建立索引的资料")
         hits = run_task(
             self,
             "检索资料",
             lambda report, stop: self.idx.search(
-                query, self.topic, mode, progress=report, stop=stop
+                query, self.topic, mode, limit=count, progress=report, stop=stop
             ),
         )
         if hits is None:
@@ -99,8 +106,13 @@ class Search(QDialog):
             details = []
             if hit.similarity is not None:
                 details.append(f"余弦相似度 {hit.similarity:.3f}")
+            if hit.dense_rank is not None:
+                details.append(f"语义排名 {hit.dense_rank}")
             if hit.keyword_rank is not None:
                 details.append(f"关键词排名 {hit.keyword_rank}")
+            if hit.term_count:
+                matches = escape("、".join(hit.matched[:6]))
+                details.append(f"命中词 {len(hit.matched)}/{hit.term_count}  {matches}")
             content = escape(hit.text).replace("\n", "<br>")
             lines.append(
                 f'<p><a href="hit:{n - 1}" style="color:#8474ee;text-decoration:none"><b>{n}. &nbsp; {escape(hit.filename)} &nbsp; · &nbsp; {escape(hit.location)} &nbsp; ↗</b></a></p>'
@@ -108,4 +120,6 @@ class Search(QDialog):
                 f'<p style="font-size:12px;color:#8892ac;margin-bottom:25px">{" &nbsp; / &nbsp; ".join(details)}</p>'
             )
         self.results.setHtml("".join(lines) or "未找到匹配内容，试试其他关键词。")
-        self.footer.setText(f"{len(hits)} 个候选片段    ·    点击文件名查看上下文")
+        self.footer.setText(
+            f"{method}    ·    {len(hits)} 个候选片段    ·    点击文件名查看上下文"
+        )

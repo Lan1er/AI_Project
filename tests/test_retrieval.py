@@ -158,9 +158,15 @@ def test_ui_indexing(course, tmp_path, monkeypatch):
     app.processEvents()
     assert len(ui.state.counts) == 2
     dlg = Search(w, db, cid, None, "网络", True)
+    assert dlg.mode.currentData() == "advanced" and dlg.limit.currentData() == 6
+    dlg.limit.setCurrentIndex(dlg.limit.findData(12))
     dlg.query.setText("TCP")
     dlg.search()
     assert "三次握手" in dlg.results.toPlainText()
+    assert (
+        "语义排名" in dlg.results.toPlainText()
+        and "命中词" in dlg.results.toPlainText()
+    )
     selected = []
 
     def close_preview():
@@ -171,6 +177,9 @@ def test_ui_indexing(course, tmp_path, monkeypatch):
     QTimer.singleShot(50, close_preview)
     dlg.open_hit(QUrl("hit:0"))
     assert "三次握手" in selected[0]
+    dlg.mode.setCurrentIndex(dlg.mode.findData("hybrid"))
+    dlg.search()
+    assert "基础混合" in dlg.footer.text() and "三次握手" in dlg.results.toPlainText()
     dlg.close()
     db.edit_course(cid, "网络", "春季")
     other = db.create("数据结构")

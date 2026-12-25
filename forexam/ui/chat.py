@@ -342,15 +342,29 @@ class Chat(QFrame):
                 "本地检索问题",
                 turn.query,
                 "",
-                "候选资料与片段开头（编号对应回答引用）",
+                *turn.trace,
             ]
+            if turn.refs:
+                rows.extend(["", "选用资料与片段开头（编号对应回答引用）"])
             for i, ref in enumerate(turn.refs, 1):
                 score = ref["cosine"]
                 search = "英文补查" if ref.get("english_match") else "原查询"
+                details = []
+                if ref.get("dense_rank"):
+                    details.append(f"语义排名 {ref['dense_rank']}")
+                if ref.get("term_count"):
+                    matched = ref["matched"]
+                    details.append(
+                        f"命中词 {len(matched)}/{ref['term_count']}  "
+                        + "、".join(matched[:8])
+                    )
+                if ref.get("added_chars"):
+                    details.append(f"补入相邻原文 {ref['added_chars']} 字符")
+                extra = "   ·   ".join(details) + "\n" if details else ""
                 rows.append(
                     f"[{i}] {ref['source']} · {ref['location']}\n"
                     f"{search}   ·   余弦相似度 {round(score, 3) if score is not None else '—'}"
-                    f"   ·   关键词排名 {ref['keyword_rank'] or '—'}\n{ref['key']}\n"
+                    f"   ·   关键词排名 {ref['keyword_rank'] or '—'}\n{extra}{ref['key']}\n"
                 )
             info.setPlainText("\n".join(rows))
             layout.addWidget(info)

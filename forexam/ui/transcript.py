@@ -51,7 +51,7 @@ def answer(turn, index, dark):
     if turn.tokens:
         meta.append(f"{turn.tokens:,} tokens")
     note = " &nbsp; · &nbsp; ".join(escape(item) for item in meta if item)
-    if turn.refs:
+    if turn.refs or turn.trace:
         note += f' &nbsp; · &nbsp; <a style="color:{accent}" href="trace:{index}">检索详情</a>'
     if sources:
         text += "<p>" + "<br>".join(sources) + "</p>"

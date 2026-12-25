@@ -18,6 +18,7 @@ class Settings:
     key_name: str = "DEEPSEEK_API_KEY"
     geometry: str = ""
     english_search: bool = True
+    advanced_rag: bool = True
 
     def validate(self):
         url = urlsplit(self.endpoint)
