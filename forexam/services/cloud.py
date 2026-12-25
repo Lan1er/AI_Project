@@ -21,12 +21,12 @@ def check(stop):
         raise Cancelled()
 
 
-def request_body(cfg, messages):
+def request_body(cfg, messages, max_tokens=2048):
     data = {
         "model": cfg.model,
         "messages": messages,
         "stream": True,
-        "max_tokens": 2048,
+        "max_tokens": max_tokens,
     }
     if urlsplit(cfg.endpoint).hostname == "api.deepseek.com":
         data.update(
@@ -35,7 +35,7 @@ def request_body(cfg, messages):
     return data
 
 
-async def stream(cfg, messages, emit, stop, transport=None):
+async def stream(cfg, messages, emit, stop, transport=None, max_tokens=2048):
     cfg.validate()
     key = os.getenv(cfg.key_name, "").strip()
     if not key:
@@ -59,7 +59,7 @@ async def stream(cfg, messages, emit, stop, transport=None):
         http.stream(
             "POST",
             cfg.endpoint.rstrip("/") + "/chat/completions",
-            json=request_body(cfg, messages),
+            json=request_body(cfg, messages, max_tokens),
             headers={"Authorization": "Bearer " + key, "Accept": "text/event-stream"},
         ) as res,
     ):
@@ -105,8 +105,8 @@ async def stream(cfg, messages, emit, stop, transport=None):
     return answer, usage
 
 
-async def cancellable(cfg, messages, emit, stop, transport):
-    task = asyncio.create_task(stream(cfg, messages, emit, stop, transport))
+async def cancellable(cfg, messages, emit, stop, transport, max_tokens):
+    task = asyncio.create_task(stream(cfg, messages, emit, stop, transport, max_tokens))
     try:
         while not task.done():
             check(stop)
@@ -118,9 +118,11 @@ async def cancellable(cfg, messages, emit, stop, transport):
             await asyncio.gather(task, return_exceptions=True)
 
 
-def complete(cfg, messages, emit, stop, transport=None):
+def complete(cfg, messages, emit, stop, transport=None, *, max_tokens=2048):
     try:
-        return asyncio.run(cancellable(cfg, messages, emit, stop, transport))
+        return asyncio.run(
+            cancellable(cfg, messages, emit, stop, transport, max_tokens)
+        )
     except httpx.TimeoutException:
         raise ChatError("云端响应超时，请稍后重试。") from None
     except httpx.HTTPError:

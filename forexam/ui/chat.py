@@ -156,6 +156,11 @@ class Chat(QFrame):
         self.disclosure.setText(
             f"{dest}  ·  发送问题、近期对话"
             + ("，不读取资料" if free else "及匹配的资料片段")
+            + (
+                "，英文检索可能多请求一次"
+                if not free and self.host.cfg.english_search
+                else ""
+            )
         )
         self.disclosure.setToolTip(
             f"当前模型：{self.host.cfg.model}。最多附带近期 4 轮对话和 5 段匹配原文。"
@@ -341,8 +346,11 @@ class Chat(QFrame):
             ]
             for i, ref in enumerate(turn.refs, 1):
                 score = ref["cosine"]
+                search = "英文补查" if ref.get("english_match") else "原查询"
                 rows.append(
-                    f"[{i}] {ref['source']} · {ref['location']}\n余弦相似度 {round(score, 3) if score is not None else '—'}   ·   关键词排名 {ref['keyword_rank'] or '—'}\n{ref['key']}\n"
+                    f"[{i}] {ref['source']} · {ref['location']}\n"
+                    f"{search}   ·   余弦相似度 {round(score, 3) if score is not None else '—'}"
+                    f"   ·   关键词排名 {ref['keyword_rank'] or '—'}\n{ref['key']}\n"
                 )
             info.setPlainText("\n".join(rows))
             layout.addWidget(info)

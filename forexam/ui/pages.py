@@ -2,7 +2,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFileDialog, QLineEdit, QMessageBox
+from PySide6.QtWidgets import QCheckBox, QFileDialog, QLineEdit, QMessageBox
 
 from .art import books, icon
 from .widgets import box, button, label, row, rule
@@ -116,6 +116,11 @@ def settings(window, v):
             "muted",
         )
     )
+    english_search = QCheckBox(
+        "中文提问时辅助检索英文资料（按需额外调用一次云端模型提取英文检索词）"
+    )
+    english_search.setChecked(cfg.english_search)
+    layout.addWidget(english_search)
     fields = {}
     for key, title in [
         ("endpoint", "API 地址"),
@@ -155,7 +160,11 @@ def settings(window, v):
     )
 
     def commit():
-        new = replace(window.cfg, **{k: e.text().strip() for k, e in fields.items()})
+        new = replace(
+            window.cfg,
+            english_search=english_search.isChecked(),
+            **{k: e.text().strip() for k, e in fields.items()},
+        )
         if (
             new.directory != window.cfg.directory
             and QMessageBox.question(

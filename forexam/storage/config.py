@@ -17,6 +17,7 @@ class Settings:
     model: str = "deepseek-flash"
     key_name: str = "DEEPSEEK_API_KEY"
     geometry: str = ""
+    english_search: bool = True
 
     def validate(self):
         url = urlsplit(self.endpoint)
