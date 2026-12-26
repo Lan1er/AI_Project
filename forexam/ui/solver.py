@@ -63,6 +63,7 @@ class Solver:
         )
         self.note.setWordWrap(True)
         v.addWidget(row(self.note, button("发送解题", self.send, "primary")))
+        self.result = ""
         self.view = QTextBrowser()
         self.view.setOpenLinks(False)
         self.view.setPlaceholderText(
@@ -70,6 +71,10 @@ class Solver:
         )
         self.view.setMinimumHeight(125)
         v.addWidget(self.view, 1)
+
+    def recolor(self):
+        if self.result:
+            self.view.setHtml(rich(self.result, self.page.host.cfg.dark))
 
     def open(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -131,5 +136,6 @@ class Solver:
                 f"[{n}] {r['source']} · {r['location']}"
                 for n, r in enumerate(turn.refs, 1)
             )
-            self.view.setHtml(rich(turn.answer + "\n\n" + refs, host.cfg.dark))
+            self.result = turn.answer + "\n\n" + refs
+            self.recolor()
             self.note.setText("已保存，可在 AI 问答的相同范围和模式下查看出处及追问。")

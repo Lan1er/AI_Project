@@ -1,12 +1,12 @@
 def style(dark):
     bg, card, ink, muted, line, soft, accent = (
-        ("#151823", "#202433", "#f0f1fa", "#a8b0c8", "#323749", "#343151", "#b3abff")
+        ("#151823", "#202433", "#f0f1fa", "#b7bfd6", "#323749", "#343151", "#b3abff")
         if dark
         else (
             "#f5f6fb",
             "#ffffff",
             "#20253b",
-            "#707992",
+            "#606b84",
             "#e5e7f1",
             "#eeedff",
             "#5c50d8",
@@ -19,6 +19,7 @@ def style(dark):
     QFrame#card {{background:{card};border:1px solid {line};border-radius:16px}}
     QTabWidget::pane {{border:0;padding-top:8px}}
     QTabBar::tab {{padding:9px 19px;margin-right:6px;border-radius:9px;color:{muted}}}
+    QTabBar::tab:hover,QListWidget::item:hover {{background:{bg};color:{ink}}}
     QTabBar::tab:selected {{color:{accent};background:{soft};font-weight:bold}}
     QListWidget {{background:{card};border:1px solid {line};border-radius:9px}}
     QListWidget::item {{padding:10px 5px;border-bottom:1px solid {line}}}
@@ -39,6 +40,10 @@ def style(dark):
     QLabel#rule {{background:{line};}}
     QPushButton {{border:0;background:transparent;padding:9px 13px;border-radius:9px;color:{muted};font-weight:500}}
     QPushButton:hover {{background:{soft};color:{accent}}}
+    QPushButton#ghost {{color:white;border:1px solid #afa8f5;padding:9px 16px}}
+    QPushButton#ghost:hover {{background:#776be6}}
+    QPushButton#shortcut {{background:{card};color:{ink};border:1px solid {line};padding:15px 6px;font-weight:bold;border-radius:12px}}
+    QPushButton#shortcut:hover {{background:{soft};color:{accent};border-color:{accent}}}
     QPushButton#nav {{text-align:left;padding:12px 15px;font-size:15px}}
     QPushButton#nav:checked {{background:{soft};color:{accent};font-weight:bold}}
     QPushButton#primary {{background:#6356dc;color:white;font-weight:bold;padding:10px 18px}}
@@ -58,6 +63,8 @@ def style(dark):
     QTextBrowser#messages {{border:0;padding:4px 9px;font-size:15px}}
     QPlainTextEdit#composer {{background:{bg};border:1px solid {line};padding:8px 12px}}
     QPlainTextEdit#composer:focus {{border-color:{accent}}}
+    QComboBox:focus,QPlainTextEdit:focus,QSpinBox:focus {{border-color:{accent}}}
+    QLineEdit,QPlainTextEdit {{placeholder-text-color:{muted}}}
     QComboBox::drop-down {{border:none;width:27px}}
     QMenu,QComboBox QAbstractItemView {{background:{card};color:{ink};padding:5px;border:1px solid {line};selection-background-color:{soft};selection-color:{accent}}}
     QMenu::item {{padding:9px 24px 9px 12px}}
@@ -71,5 +78,6 @@ def style(dark):
     QPushButton:disabled {{color:{muted};background:{line}}}
     QScrollBar:vertical{{background:transparent;width:8px}}
     QScrollBar::handle:vertical{{background:{line};min-height:30px;border-radius:4px}}
+    QScrollBar::handle:vertical:hover{{background:{muted}}}
     QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{{height:0}}
     """

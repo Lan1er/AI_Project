@@ -1,13 +1,34 @@
-# ForExam 0.7.0
+# ForExam 0.8.0
 
-双击 start.cmd 在 Windows 启动桌面版。当前机器的解释器为 `.venv\Scripts\python.exe`。双击 dev.cmd 进入开发终端，在项目根目录执行以下命令。
+## Windows x64 发行版
+
+- 双击 `dist/ForExam-0.8.0-x64.msi` 为当前用户安装，程序位于 `%LOCALAPPDATA%\Programs\ForExam`，桌面和开始菜单均有快捷方式。也可直接运行 `dist/ForExam/ForExam.exe`，移动时保留整个 ForExam 文件夹。两个版本共用同一用户配置，无需 Python。
+- 从项目的 dist/ForExam 目录启动时，程序会查找项目的 .local/settings.json。安装版可在首次启动前设置 FOREXAM_PREVIOUS_SETTINGS 指向旧配置文件。确认沿用后程序将直接访问原数据库，原目录需保留。也可在设置中选择已有 forexam.sqlite3 所在的文件夹。请避免开发版和发行版同时访问同一资料库。
+- 发行版默认将设置和日志存入 `%LOCALAPPDATA%\ForExam\.local`，新资料库存入 `%LOCALAPPDATA%\ForExam\data`。升级前退出程序，备份当前资料库目录。新版 MSI 使用相同升级标识，卸载只移除程序和快捷方式。请勿将资料库设在程序目录内。
+- 检索沿用本机 Ollama 和 BGE-M3，不会自动下载。云端功能读取现有环境变量。老式 PPT、DOC 需本机 Java，发行版包含 Tika。此个人构建未附代码签名。
+- 在 PowerShell 运行 `Start-Process .\dist\ForExam\ForExam.exe -ArgumentList '--self-test' -Wait -PassThru`，退出码 0 表示离线自检通过。测试使用临时库和模拟云端回答，失败时查看 `%TEMP%\forexam-check.log`。
+
+## 开发环境
+
+在项目根目录使用 Windows x64 Python 3.12 开发环境，依次运行 `python packaging/build.py` 和 `python packaging/installer.py`。后者使用 Python 3.12 自带的 msilib。构建会覆盖 dist 中的同名输出，先关闭发行版。
+
+首页显示当前课程的资料和题量，可直接进入题库、出题、考试和错题复习。AI 问答的快捷提示只填入草稿，确认后再发送。智能练习支持从菜单添加题型，也可按行自定义。切换深浅色或重复点击当前侧栏入口时保留页面内容，切换到其他页面前请先保存重要草稿。
+
+首次从源码运行时，在项目根目录执行以下命令创建虚拟环境并安装依赖。
+
+```bat
+py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.lock
+```
+
+双击 start.cmd 启动桌面版，双击 dev.cmd 进入开发终端。脚本默认使用项目下的 .venv。若虚拟环境在其他位置，可设置 FOREXAM_ENV 为包含 .venv 的目录，或将该目录的绝对路径单独写入 .local/runtime.txt，不加引号。环境变量优先，本机配置不提交。在开发终端中可运行以下命令。
 
 ```bat
 python -m forexam
 python -m pytest -q
 ```
 
-requirements.in 列出开发环境的直接依赖，requirements.lock 记录本机 Python 3.12 的完整版本。更换环境位置时同步调整两个启动脚本。
+requirements.in 列出开发环境的直接依赖，requirements.lock 记录 Windows Python 3.12 的完整依赖版本。
 
 ## 导入第一门课
 
@@ -21,7 +42,7 @@ requirements.in 列出开发环境的直接依赖，requirements.lock 记录本�
 | PDF | 保留页码。无文字页、含图片且文字很少的页面会尝试本地 OCR。加密文件需要先解密。 |
 | PPTX | 幻灯片文本框、组合形状中的文字、表格和演讲者备注，保留幻灯片编号。 |
 | DOCX | 正文段落与表格按文档顺序记录，正文块编号不等同于页码。 |
-| PPT、DOC | 由本机 Java 和 Apache Tika 提取全文，不提供可靠分页。默认读取 `tools\tika-app-3.4.0.jar`，也可设置 FOREXAM_TIKA_JAR。 |
+| PPT、DOC | 由本机 Java 和 Apache Tika 提取全文，不提供可靠分页。源码版默认读取环境根目录下的 tools/tika-app-3.4.0.jar，也可设置 FOREXAM_TIKA_JAR 指向本地 JAR 文件。 |
 | PNG、JPG、JPEG | 使用 RapidOCR 在本机识别，手写字和复杂公式需核对。 |
 | TXT、MD | 支持 UTF-8、带 BOM 的 UTF-16、GB18030。 |
 

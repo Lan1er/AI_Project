@@ -78,7 +78,10 @@ class Window(QMainWindow):
                 v.addWidget(rule())
                 v.addSpacing(6)
             b = button(
-                "   " + name, lambda checked=False, n=i: self.navigate(n), "nav", symbol
+                "   " + name,
+                lambda checked=False, n=i: self.select_page(n),
+                "nav",
+                symbol,
             )
             b.setCheckable(True)
             self.nav.append(b)
@@ -93,6 +96,7 @@ class Window(QMainWindow):
         self.imports.complete.connect(self.imported)
         content.addWidget(self.imports)
         h.addWidget(right, 1)
+        self.setStyleSheet(style(self.cfg.dark))
         self.navigate(0)
         self.refresh()
 
@@ -117,6 +121,10 @@ class Window(QMainWindow):
             view = self.scroll.widget().findChild(Knowledge)
             if view and hasattr(view, "table"):
                 view.reload()
+        elif self.index == 3:
+            practice = self.scroll.widget().findChild(Practice)
+            if hasattr(practice, "file"):
+                practice.documents()
         elif self.index in (0, 7):
             self.navigate(self.index)
 
@@ -134,8 +142,14 @@ class Window(QMainWindow):
         dlg.setCancelButtonText("取消")
         dlg.resize(355, 150)
         dlg.findChild(QLineEdit).setMaxLength(60)
-        if dlg.exec():
-            self.open_course(self.library.create(dlg.textValue()))
+        while dlg.exec():
+            try:
+                cid = self.library.create(dlg.textValue())
+            except ValueError as error:
+                dlg.setLabelText(str(error))
+                continue
+            self.open_course(cid)
+            break
         dlg.deleteLater()
 
     def refresh(self):
@@ -154,40 +168,49 @@ class Window(QMainWindow):
 
     def theme(self):
         self.apply(replace(self.cfg, dark=not self.cfg.dark))
-        if self.index == 2:
-            page = self.scroll.widget().findChild(Chat)
-            cid, draft = page.chat_id, page.input.toPlainText()
-            self.navigate(2)
-            page = self.scroll.widget().findChild(Chat)
-            if cid is None:
-                page.new_chat()
-            else:
-                page.reload(cid)
-            page.input.setPlainText(draft)
-            return
-        edits = {
-            field.objectName(): field.text()
-            for field in self.scroll.widget().findChildren(QLineEdit)
-        }
-        self.navigate(self.index)
-        for field in self.scroll.widget().findChildren(QLineEdit):
-            if field.objectName() in edits:
-                field.setText(edits[field.objectName()])
-
-    def navigate(self, index):
-        self.index = index
         self.setStyleSheet(style(self.cfg.dark))
+        self.theme_button.setIcon(icon("sun" if self.cfg.dark else "moon", "#8991a7"))
+        self.update_nav()
+        widget = self.scroll.widget()
+        if self.index == 2:
+            widget.findChild(Chat).recolor()
+        elif self.index == 3:
+            practice = widget.findChild(Practice)
+            if hasattr(practice, "solver"):
+                practice.solver.recolor()
+        elif self.index == 5:
+            study = widget.findChild(Study)
+            if hasattr(study, "section"):
+                study.section.preview(study.section.list.currentRow())
+
+    def open_bank(self):
+        self.navigate(3)
+        practice = self.scroll.widget().findChild(Practice)
+        if hasattr(practice, "tabs"):
+            practice.tabs.setCurrentIndex(1)
+
+    def select_page(self, index):
+        if index == self.index:
+            self.nav[index].setChecked(True)
+        else:
+            self.navigate(index)
+
+    def update_nav(self):
         for i, b in enumerate(self.nav):
-            b.setChecked(i == index)
+            b.setChecked(i == self.index)
             b.setIcon(
                 icon(
                     MENU[i][1],
                     ("#afa8ff" if self.cfg.dark else "#6256de")
-                    if i == index
+                    if i == self.index
                     else "#8991a7",
                 )
             )
-        page, v = box("body", pad=32, gap=22)
+
+    def navigate(self, index):
+        self.index = index
+        self.update_nav()
+        page, v = box("body", pad=26, gap=16)
         title = label("学习工作台" if index == 0 else MENU[index][0], "title")
         switch = button("", self.theme, "outline", "sun" if self.cfg.dark else "moon")
         self.theme_button = switch

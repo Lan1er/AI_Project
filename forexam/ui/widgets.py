@@ -22,6 +22,23 @@ def label(text, kind=""):
     return w
 
 
+class ElidedLabel(QLabel):
+    def __init__(self, text, kind=""):
+        super().__init__()
+        self.full_text = text
+        self.setTextFormat(Qt.PlainText)
+        self.setObjectName(kind)
+        self.setToolTip(text)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setText(text)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.setText(
+            self.fontMetrics().elidedText(self.full_text, Qt.ElideRight, self.width())
+        )
+
+
 def button(text, fn, kind="", symbol="", color="#75809a"):
     w = QPushButton(text)
     w.setObjectName(kind)

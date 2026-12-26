@@ -11,8 +11,10 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLineEdit,
     QListWidget,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
+    QPushButton,
     QTabWidget,
     QTextBrowser,
     QVBoxLayout,
@@ -21,7 +23,7 @@ from PySide6.QtWidgets import (
 from ..graphs.practice import BATCH, generate
 from ..ingestion.readers import READERS, read
 from ..retrieval.index import CourseIndex
-from ..services.paper import parse_paper, plan
+from ..services.paper import TYPES, parse_paper, plan
 from .index_tasks import run_task
 from .knowledge import confirmed
 from .paper import Paper
@@ -69,8 +71,9 @@ class Practice(QFrame):
         self.history.itemDoubleClicked.connect(self.review)
         self.course.currentIndexChanged.connect(self.refresh)
         self.topic.currentIndexChanged.connect(self.documents)
+        initial_topic = host.topic_id
         self.refresh()
-        self.topic.setCurrentIndex(max(0, self.topic.findData(host.topic_id)))
+        self.topic.setCurrentIndex(max(0, self.topic.findData(initial_topic)))
 
     def tab(self, name):
         card, v = box("card", pad=16, gap=9)
@@ -96,13 +99,21 @@ class Practice(QFrame):
         self.pattern.setPlaceholderText("每行一种题型和数量")
         self.count = label("", "pill")
         self.pattern.textChanged.connect(self.update_count)
+        self.generate_button = button("生成练习", self.create, "primary")
+        add = QPushButton("＋ 添加题型")
+        add.setObjectName("outline")
+        menu = QMenu(add)
+        for kind in TYPES:
+            menu.addAction(kind, lambda checked=False, k=kind: self.add_kind(k))
+        add.setMenu(menu)
         self.update_count()
         v.addWidget(
             row(
                 label("题型与数量", "head"),
                 self.count,
                 None,
-                label("按行顺序生成，可自定义题型", "muted"),
+                label("每行填写题型和数量", "muted"),
+                add,
             )
         )
         v.addWidget(self.pattern, 1)
@@ -118,16 +129,50 @@ class Practice(QFrame):
             "导入可直接练原题或仅套用题型。生成新题需要已建索引的课程资料。", "muted"
         )
         note.setWordWrap(True)
-        v.addWidget(row(note, button("生成练习", self.create, "primary")))
+        footer = row(note, self.generate_button)
+        footer.layout().setStretch(0, 1)
+        v.addWidget(footer)
+
+    def add_kind(self, kind):
+        lines = self.pattern.toPlainText().rstrip().splitlines()
+        for i, line in enumerate(lines):
+            parts = line.split()
+            if (
+                len(parts) == 2
+                and parts[0] == kind
+                and parts[1].isdecimal()
+                and len(parts[1]) <= 3
+            ):
+                lines[i] = f"{kind} {int(parts[1]) + 1}"
+                break
+        else:
+            lines.append(f"{kind} 1")
+        self.pattern.selectAll()
+        self.pattern.insertPlainText("\n".join(lines))
 
     def update_count(self):
         try:
             kinds = plan(self.pattern.toPlainText())
             self.count.setText(f"共 {len(kinds)} 题")
-        except ValueError:
-            self.count.setText("格式示例  单选题 5")
+            self.generate_button.setEnabled(True)
+            self.count.setToolTip("")
+        except ValueError as error:
+            self.generate_button.setEnabled(False)
+            self.count.setText(
+                "请填写 1 至 100 题" if "100" in str(error) else "示例  单选题 5"
+            )
+            self.count.setToolTip(str(error))
 
     def bank(self, v):
+        self.empty_bank = button(
+            "还没有试题，去导入试卷或生成练习  ›",
+            lambda: self.tabs.setCurrentIndex(0),
+            "outline",
+        )
+        v.addWidget(self.empty_bank)
+        self.bank_content, v_inner = box(gap=9)
+        v.addWidget(self.bank_content, 1)
+        v = v_inner
         self.sets = limited_combo()
         self.sets.currentIndexChanged.connect(self.show_set)
         v.addWidget(
@@ -166,16 +211,21 @@ class Practice(QFrame):
         self.topic.blockSignals(False)
         self.documents()
         self.reload()
+        self.solver.result = ""
         self.solver.view.clear()
         self.solver.input.clear()
 
     def documents(self):
+        self.host.course_id = self.cid
+        self.host.topic_id = self.topic.currentData()
+        selected = self.file.currentData()
         self.file.clear()
         self.file.addItem("范围内全部资料", None)
         topic = self.topic.currentData()
         for d in self.db.documents(self.cid):
             if topic is None or (d.topic_id or 0) == topic:
                 self.file.addItem(d.name, d.id)
+        self.file.setCurrentIndex(max(0, self.file.findData(selected)))
 
     def reload(self, sid=None):
         self.sets.blockSignals(True)
@@ -198,6 +248,8 @@ class Practice(QFrame):
     def show_set(self):
         self.list.clear()
         self.items = self.db.items(self.cid, self.sets.currentData())
+        self.empty_bank.setVisible(not self.items)
+        self.bank_content.setEnabled(bool(self.items))
         for n, (_, q) in enumerate(self.items, 1):
             self.list.addItem(
                 f"  {n:02}    {q['kind']}    {' '.join(q['stem'].split())[:95]}"

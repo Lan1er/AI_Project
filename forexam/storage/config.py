@@ -1,10 +1,18 @@
 import json
 import os
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-ROOT = Path(__file__).resolve().parents[2]
+
+def profile_root():
+    if not getattr(sys, "frozen", False):
+        return Path(__file__).resolve().parents[2]
+    return Path(os.environ["LOCALAPPDATA"]) / "ForExam"
+
+
+ROOT = profile_root()
 LOCAL = ROOT / ".local"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 GEMINI_KEY = "FOREXAM_GEMINI_KEY"

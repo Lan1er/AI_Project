@@ -228,6 +228,18 @@ class PaperDialog(QDialog):
             self.refresh()
 
 
+def stepper(field):
+    field.setButtonSymbols(QSpinBox.NoButtons)
+    minus = button("−", field.stepDown, "smallAction")
+    plus = button("＋", field.stepUp, "smallAction")
+    for control in (minus, plus):
+        control.setAutoRepeat(True)
+        control.setFixedWidth(24)
+    group = row(minus, field, plus)
+    group.layout().setSpacing(2)
+    return group
+
+
 class ExamPage:
     def __init__(self, page, v):
         self.page = page
@@ -251,15 +263,15 @@ class ExamPage:
             row(
                 label("选择试卷", "head"),
                 self.source,
-                button("前往题库", lambda: page.host.navigate(3), "outline"),
+                button("前往题库", page.host.open_bank, "outline"),
             )
         )
         v.addWidget(
             row(
                 label("时长"),
-                self.minutes,
+                stepper(self.minutes),
                 label("随机抽题"),
-                self.count,
+                stepper(self.count),
                 self.shuffle,
                 None,
                 self.start,
@@ -269,10 +281,16 @@ class ExamPage:
             "每题 10 分。交卷后自动批改有标准答案的客观题，其他题可手动或逐题 AI 批改。",
             "muted",
         )
+        self.note = note
+        self.instructions = note.text()
         note.setWordWrap(True)
         v.addWidget(note)
         self.open = button("查看试卷", self.review, "outline")
         v.addWidget(row(label("考试记录", "head"), None, self.open))
+        self.empty = label(
+            "还没有考试记录。交卷后可在这里查看成绩、答案和解析。", "muted"
+        )
+        v.addWidget(self.empty, 1)
         self.history = QListWidget()
         self.history.itemDoubleClicked.connect(self.review)
         v.addWidget(self.history, 1)
@@ -308,8 +326,22 @@ class ExamPage:
         self.history.setCurrentRow(0)
         self.open.setEnabled(bool(self.records))
         self.start.setText("继续考试" if self.active else "开始考试")
-        for control in (self.source, self.minutes, self.count, self.shuffle):
-            control.setEnabled(not self.active)
+        self.empty.setVisible(not self.records)
+        self.history.setVisible(bool(self.records))
+        ready = self.count.maximum() > 0
+        self.start.setEnabled(bool(self.active) or ready)
+        self.note.setText(
+            self.instructions
+            if ready or self.active
+            else "题库为空。请前往题库，导入试卷或生成练习后再开始考试。"
+        )
+        for control in (
+            self.source,
+            self.minutes.parentWidget(),
+            self.count.parentWidget(),
+            self.shuffle,
+        ):
+            control.setEnabled(ready and not self.active)
 
     def begin(self):
         if self.active:

@@ -97,6 +97,19 @@ class Chat(QFrame):
         empty.addWidget(self.guide, 0, Qt.AlignCenter)
         empty.addWidget(self.detail)
         self.open_library = button("前往知识库", lambda: host.navigate(1), "outline")
+        self.prompts = row(
+            *[
+                button(
+                    title, lambda _, text=prompt: self.insert_prompt(text), "outline"
+                )
+                for title, prompt in [
+                    ("解释概念", "请用通俗的语言解释这个概念，并举一个例子："),
+                    ("比较异同", "请从定义和应用场景两方面比较以下概念："),
+                    ("梳理考点", "请列出重点、易错点和自测问题，范围是："),
+                ]
+            ]
+        )
+        empty.addWidget(self.prompts, 0, Qt.AlignCenter)
         empty.addWidget(self.open_library, 0, Qt.AlignCenter)
         empty.addStretch()
         v.addWidget(self.welcome, 1)
@@ -196,6 +209,19 @@ class Chat(QFrame):
             self.db.delete_chat(self.chat_id)
             self.reload()
 
+    def insert_prompt(self, prompt):
+        cursor = self.input.textCursor()
+        cursor.movePosition(QTextCursor.Start)
+        cursor.insertText(prompt)
+        self.input.moveCursor(QTextCursor.End)
+        self.input.setFocus()
+
+    def recolor(self):
+        scroll = self.view.verticalScrollBar()
+        position = scroll.value()
+        self.view.setHtml(render(self.turns, self.host.cfg.dark))
+        scroll.setValue(position)
+
     def render(self):
         active = bool(self.turns)
         self.view.setVisible(active)
@@ -205,6 +231,7 @@ class Chat(QFrame):
         self.remove.setEnabled(active)
         free = self.scope.mode == "free"
         missing = not free and self.scope.course is None
+        self.prompts.setVisible(not missing)
         self.open_library.setVisible(not free)
         self.guide.setText(
             "先准备课程资料"

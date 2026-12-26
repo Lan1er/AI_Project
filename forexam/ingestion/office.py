@@ -49,14 +49,26 @@ def slides(path, progress):
         yield f"幻灯片 {i}", "\n".join(t.strip() for t in texts if t.strip())
 
 
+def tika_jar():
+    import sys
+
+    override = os.getenv("FOREXAM_TIKA_JAR")
+    if override:
+        return Path(override).expanduser()
+    name = "tika-app-3.4.0.jar"
+    if getattr(sys, "frozen", False):
+        return Path(sys._MEIPASS) / name
+    project = Path(__file__).resolve().parents[2]
+    local = project / ".local" / "runtime.txt"
+    runtime = os.getenv("FOREXAM_ENV")
+    if not runtime and local.is_file():
+        runtime = local.read_text(encoding="utf-8-sig").strip()
+    return Path(runtime or project) / "tools" / name
+
+
 def legacy(path, progress):
     progress("使用 Apache Tika 提取旧版 Office 正文")
-    jar = Path(
-        os.getenv(
-            "FOREXAM_TIKA_JAR",
-            Path(__file__).resolve().parents[2] / "tools" / "tika-app-3.4.0.jar",
-        )
-    )
+    jar = tika_jar()
     if not jar.is_file():
         raise ValueError("未找到 Apache Tika，请检查 FOREXAM_TIKA_JAR")
     try:

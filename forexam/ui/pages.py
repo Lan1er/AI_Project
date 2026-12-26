@@ -5,37 +5,52 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QLineEdit, QMessageBox
 
 from .art import books, icon
-from .widgets import box, button, label, row, rule
+from .widgets import ElidedLabel, box, button, label, row, rule
 
 
-def banner(window):
+def banner(window, course):
     panel, h = box("hero", True, 0, 0)
     h.setContentsMargins(29, 4, 16, 4)
     content, v = box(gap=12)
     v.addStretch()
-    v.addWidget(label("今天，学点什么？", "white"))
-    v.addWidget(label("按课程整理复习资料，从这里开始。", "light"))
-    v.addSpacing(4)
-    v.addWidget(
-        button(" 新建课程", window.create, "cta", "plus", "#5444c9"), 0, Qt.AlignLeft
-    )
+    if course:
+        cid, name, files = course
+        questions = sum(item[3] for item in window.library.sets(cid))
+        v.addWidget(ElidedLabel(name, "white"))
+        v.addWidget(
+            label(f"当前课程    /    {files} 份资料    ·    {questions} 道题", "light")
+        )
+        if questions:
+            action = button(" 我的题库", window.open_bank, "cta", "stack", "#5444c9")
+        elif files:
+            action = button(
+                " AI 问答", lambda: window.navigate(2), "cta", "chat", "#5444c9"
+            )
+        else:
+            action = button(
+                " 导入资料", lambda: window.open_course(cid), "cta", "book", "#5444c9"
+            )
+        v.addWidget(row(action, button("＋ 新建课程", window.create, "ghost"), None))
+    else:
+        v.addWidget(label("今天，学点什么？", "white"))
+        v.addWidget(label("创建课程，导入课件，再开始问答和练习。", "light"))
+        v.addWidget(
+            button(" 新建课程", window.create, "cta", "plus", "#5444c9"),
+            0,
+            Qt.AlignLeft,
+        )
     v.addStretch()
     h.addWidget(content, 1)
     art = label("")
-    art.setPixmap(books())
+    art.setPixmap(books().scaledToWidth(472, Qt.SmoothTransformation))
     h.addWidget(art)
     return panel
 
 
-def course_list(window, home=False):
-    courses = window.library.courses()
-    card, v = box("card", pad=22, gap=15)
-    title = label("最近创建" if home else "全部课程", "head")
-    action = (
-        button("查看全部  ›", lambda: window.navigate(1))
-        if home
-        else button(" 新建课程", window.create, "primary", "plus", "white")
-    )
+def course_list(window, courses, ids):
+    card, v = box("card", pad=18, gap=10)
+    title = label("最近创建", "head")
+    action = button("管理课程  ›", lambda: window.navigate(1))
     v.addWidget(row(title, label(str(len(courses)), "pill"), None, action))
     v.addWidget(rule())
     if not courses:
@@ -46,16 +61,10 @@ def course_list(window, home=False):
         v.addWidget(label("还没有课程"), 0, Qt.AlignCenter)
         v.addWidget(label("新建课程后，会在这里显示。", "muted"), 0, Qt.AlignCenter)
         v.addStretch()
-    ids = {name: cid for cid, name, _ in window.library.catalogue()}
-    for name, created, count in courses[:3] if home else courses:
+    for name, created, count in courses[:3]:
         mark = label("")
         mark.setPixmap(icon("book", "#8577e9").pixmap(24, 24))
-        text = label(name)
-        text.setToolTip(name)
-        text.setWordWrap(True)
-        from PySide6.QtWidgets import QSizePolicy
-
-        text.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        text = ElidedLabel(name)
         go = button("", lambda _, cid=ids[name]: window.open_course(cid), "", "arrow")
         go.setToolTip("打开课程")
         info = row(mark, text, label(f"{count} 份资料   ·   {created}", "muted"), go)
@@ -68,7 +77,7 @@ def course_list(window, home=False):
 
 
 def status(window):
-    card, v = box("card", pad=20, gap=13)
+    card, v = box("card", pad=18, gap=10)
     refresh = button("", window.refresh, "", "refresh")
     refresh.setToolTip("重新检测本地服务")
     v.addWidget(row(label("运行状态", "head"), None, refresh))
@@ -84,7 +93,7 @@ def status(window):
         dot = label("●")
         color = (
             "#27b68d"
-            if value in ("已配置", "已连接", "可用", "就绪")
+            if value in ("已下载", "已配置", "已连接", "可用", "就绪")
             else "#eeaa46"
             if value.startswith("未")
             else "#9286ef"
@@ -99,9 +108,41 @@ def status(window):
 
 
 def home(window, v):
-    v.addWidget(banner(window))
+    catalogue = window.library.catalogue()
+    courses = window.library.courses()
+    current = None
+    if catalogue:
+        cid, name, _ = next(
+            (item for item in catalogue if item[0] == window.course_id), catalogue[0]
+        )
+        if cid != window.course_id:
+            window.course_id, window.topic_id = cid, None
+        files = next(n for title, _, n in courses if title == name)
+        current = cid, name, files
+    v.addWidget(banner(window, current))
+    if current:
+        shortcuts = row(
+            *[
+                button(
+                    "  " + text,
+                    lambda _, i=index: window.navigate(i),
+                    "shortcut",
+                    symbol,
+                    color,
+                )
+                for index, text, symbol, color in [
+                    (1, "课程资料", "book", "#7982ed"),
+                    (3, "智能出题", "pen", "#16af99"),
+                    (4, "模拟考试", "exam", "#ed974a"),
+                    (5, "复习错题", "mark", "#e37390"),
+                ]
+            ]
+        )
+        v.addWidget(shortcuts)
     body, h = box(horizontal=True, gap=18)
-    h.addWidget(course_list(window, True), 1)
+    h.addWidget(
+        course_list(window, courses, {name: cid for cid, name, _ in catalogue}), 1
+    )
     h.addWidget(status(window))
     v.addWidget(body, 1)
 
@@ -183,7 +224,11 @@ def settings(window, v):
             != QMessageBox.Yes
         ):
             return
-        window.apply(new)
+        try:
+            window.apply(new)
+        except (ValueError, OSError) as error:
+            QMessageBox.warning(window, "无法保存设置", str(error))
+            return
         window.navigate(0)
 
     layout.addWidget(row(None, button("保存设置", commit, "primary")))
